@@ -1,8 +1,8 @@
-# BatteryWidget · 无线设备电量
+# 无线设备电量软件
 
 Windows 10 / 11 x64 的托盘电量工具。鼠标和耳机各有一个图标，单击查看电量，拖动浮动胶囊把读数留在桌面。
 
-**[下载便携版](https://github.com/3SongS3-code/BatteryWidget/releases/latest/download/BatteryWidget-win-x64.zip)**　·　[SHA-256 校验](https://github.com/3SongS3-code/BatteryWidget/releases/latest/download/SHA256SUMS.txt)　·　[全部版本](https://github.com/3SongS3-code/BatteryWidget/releases)　·　[报告问题](https://github.com/3SongS3-code/BatteryWidget/issues)
+**[下载便携版](https://github.com/3SongS3-code/WirelessDeviceBatteryMonitor/releases/latest/download/BatteryWidget-win-x64.zip)**　·　[SHA-256 校验](https://github.com/3SongS3-code/WirelessDeviceBatteryMonitor/releases/latest/download/SHA256SUMS.txt)　·　[全部版本](https://github.com/3SongS3-code/WirelessDeviceBatteryMonitor/releases)　·　[报告问题](https://github.com/3SongS3-code/WirelessDeviceBatteryMonitor/issues)
 
 ![电量主面板](preview/flyout-card.png) ![样式与设置](preview/settings.png)
 
@@ -23,7 +23,7 @@ Windows 10 / 11 x64 的托盘电量工具。鼠标和耳机各有一个图标，
 
 在电脑版切换到豆包工作，选择本机操作环境，复制以下内容。下载、解压和启动需要相应权限，按实际提示确认。
 
-> 请从 https://github.com/3SongS3-code/BatteryWidget/releases/latest 下载 BatteryWidget-win-x64.zip 和 SHA256SUMS.txt，核对 SHA-256 一致后完整解压到当前用户的本地应用目录，不覆盖已有文件，给 BatteryWidget.exe 创建桌面快捷方式并启动；若校验失败或系统拦截，请停止并告诉我原因。
+> 请从 https://github.com/3SongS3-code/WirelessDeviceBatteryMonitor/releases/latest 下载 BatteryWidget-win-x64.zip 和 SHA256SUMS.txt，核对 SHA-256 一致后完整解压到当前用户的本地应用目录，不覆盖已有文件，给 BatteryWidget.exe 创建桌面快捷方式并启动；若校验失败或系统拦截，请停止并告诉我原因。
 
 ## 手动安装
 

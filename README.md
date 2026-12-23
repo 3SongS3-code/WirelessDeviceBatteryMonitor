@@ -19,12 +19,6 @@ Windows 10 / 11 x64 的托盘电量工具。鼠标和耳机各有一个图标，
 
 任一设备均可独立使用。其他接收器、蓝牙和有线模式暂未适配。可在设备管理器的“属性 → 详细信息 → 硬件 ID”中核对。休眠或没有有效响应时，灰色数字可能是上次读数，不能作为实时值。
 
-## 给豆包工作的一句话
-
-在电脑版切换到豆包工作，选择本机操作环境，复制以下内容。下载、解压和启动需要相应权限，按实际提示确认。
-
-> 请从 https://github.com/3SongS3-code/WirelessDeviceBatteryMonitor/releases/latest 下载 BatteryWidget-win-x64.zip 和 SHA256SUMS.txt，核对 SHA-256 一致后完整解压到当前用户的本地应用目录，不覆盖已有文件，给 BatteryWidget.exe 创建桌面快捷方式并启动；若校验失败或系统拦截，请停止并告诉我原因。
-
 ## 手动安装
 
 1. 下载上面的 ZIP 和 SHA256SUMS.txt。请勿选择 Source code。

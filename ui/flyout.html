@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>电量</title>
+<style>
+  :root {
+    --tile: rgba(12, 14, 20, 0.26);
+    --tile-hover: rgba(12, 14, 20, 0.36);
+    --tile-border: rgba(255, 255, 255, 0.16);
+    --divider: rgba(255, 255, 255, 0.11);
+    --label: #FFFFFF;
+    --label-2: rgba(255, 255, 255, 0.80);
+    --label-3: rgba(255, 255, 255, 0.58);
+    --apple-green: #30D158;
+    --apple-blue: #0A84FF;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    color: var(--label);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 透明外边距：留出丝滑 22px 大圆角与柔和悬浮阴影，底部对齐不挤压内边距 */
+  .shell {
+    width: 100%;
+    height: 100%;
+    padding: 12px 14px 16px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  /* 超高透苹果液态雾面玻璃（iOS/macOS Liquid Glass 风格） */
+  .panel {
+    width: 100%;
+    height: auto;
+    border-radius: 22px;
+    position: relative;
+    overflow: hidden;
+    background: rgba(22, 24, 30, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.30);
+    box-shadow:
+      0 16px 36px rgba(0, 0, 0, 0.40),
+      0 2px 8px rgba(0, 0, 0, 0.22),
+      inset 0 1px 1px rgba(255, 255, 255, 0.48),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.10);
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    animation: applePop 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes applePop {
+    from { opacity: 0; transform: translateY(5px) scale(0.985); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* 底层 1：实时桌面像素轻柔高斯虚化（高透高饱和，像素级贴合真实背景） */
+  .backdrop-img {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 360px;
+    object-fit: cover;
+    pointer-events: none;
+    filter: blur(11px) saturate(210%) brightness(0.92) contrast(1.05);
+    transform: scale(1.06);
+    transform-origin: center bottom;
+    opacity: 0;
+    transition: opacity 110ms ease;
+    z-index: 0;
+  }
+
+  .backdrop-img.ready { opacity: 1; }
+
+  /* 底层 2：超薄通透液态玻璃斜向反光层 */
+  .frost-tint {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.05) 38%,
+        rgba(255, 255, 255, 0.01) 66%,
+        rgba(255, 255, 255, 0.13) 100%
+      ),
+      rgba(18, 20, 26, 0.16);
+    z-index: 1;
+  }
+
+  /* 底层 3：极细磨砂玻璃纹理 */
+  .frost-grain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    z-index: 2;
+  }
+
+  .view {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    animation: fadeSlide 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #viewSettings {
+    gap: 10px;
+  }
+
+  .view.hidden { display: none; }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(3px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 顶部栏（精简紧凑，避免上方空荡） */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 3px;
+    min-height: 22px;
+  }
+
+  .title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    color: #FFFFFF;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  /* 纯净无硬边框的苹果圆形按钮 */
+  .circle-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(16, 18, 24, 0.26);
+    color: rgba(255, 255, 255, 0.90);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease, transform 120ms ease;
+  }
+
+  .circle-btn:hover {
+    background: rgba(255, 255, 255, 0.17);
+    color: #FFFFFF;
+  }
+
+  .circle-btn:active { transform: scale(0.92); }
+  .circle-btn.spinning svg { animation: spin 650ms linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 12.5px;
+    font-weight: 500;
+    font-family: inherit;
+    padding: 2px 6px 2px 2px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .back-btn:hover {
+    background: rgba(255, 255, 255, 0.10);
+    color: #FFFFFF;
+  }
+
+  /* 极简双大圆环卡（同心圆角 14px，上下左右呼吸感均衡） */
+  .ring-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  .ring-card {
+    background: var(--tile);
+    border: 1px solid var(--tile-border);
+    box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.22);
+    border-radius: 14px;
+    padding: 14px 10px 13px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    transition: background 140ms ease;
+  }
+
+  .ring-card:hover { background: var(--tile-hover); }
+
+  .ring-wrap {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring-svg {
+    width: 72px;
+    height: 72px;
+    transform: rotate(-90deg);
+  }
+
+  .ring-track {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.14);
+    stroke-width: 7.4;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke-width: 7.4;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 420ms cubic-bezier(0.22, 1, 0.36, 1), stroke 220ms ease;
+  }
+
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring-bolt {
+    position: absolute;
+    bottom: -1px;
+    right: -1px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(20, 21, 26, 0.92);
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring-pct {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--label);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.42);
+  }
+
+  .ring-pct .unit {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--label-2);
+    margin-left: 1px;
+  }
+
+  .ring-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.95);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+    line-height: 1.1;
+  }
+
+  /* 设置子页面 */
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+
+  .sub-label {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--label-2);
+  }
+
+  .seg-wrap {
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 2px;
+    border-radius: 9px;
+    display: inline-flex;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 7px;
+    color: rgba(255, 255, 255, 0.62);
+    cursor: pointer;
+    transition: all 140ms ease;
+  }
+
+  .seg-btn:hover { color: #FFFFFF; }
+
+  .seg-btn.active {
+    background: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24), inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  .style-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .style-btn {
+    background: var(--tile);
+    border: 1px solid var(--tile-border);
+    border-radius: 12px;
+    padding: 7px 4px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    color: var(--label-2);
+    font-family: inherit;
+    transition: all 140ms ease;
+  }
+
+  .style-btn:hover {
+    background: var(--tile-hover);
+    color: var(--label);
+  }
+
+  .style-btn.active {
+    background: rgba(10, 132, 255, 0.24);
+    border-color: rgba(10, 132, 255, 0.78);
+    color: #FFFFFF;
+  }
+
+  .style-preview {
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 7px;
+    background: rgba(12, 13, 16, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .style-preview canvas {
+    width: 16px;
+    height: 16px;
+    display: block;
+  }
+
+  .style-name {
+    font-size: 10.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .ios-group {
+    background: var(--tile);
+    border: 1px solid var(--tile-border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .ios-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+
+  .ios-row + .ios-row { border-top: 1px solid var(--divider); }
+  .ios-row:hover { background: rgba(255, 255, 255, 0.05); }
+
+  .ios-title {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .ios-switch {
+    width: 36px;
+    height: 21px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.20);
+    position: relative;
+    transition: background 190ms cubic-bezier(0.25, 0.8, 0.25, 1);
+    flex-shrink: 0;
+  }
+
+  .ios-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+    transition: transform 190ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+
+  .ios-switch.on { background: var(--apple-green); }
+  .ios-switch.on::after { transform: translateX(15px); }
+
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+    font-size: 11px;
+    color: var(--label-3);
+  }
+
+  .footer-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--label-2);
+    font-size: 11px;
+    font-family: inherit;
+    padding: 2px 5px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .link-btn:hover {
+    background: rgba(255, 255, 255, 0.10);
+    color: #FFFFFF;
+  }
+
+  .link-btn.danger:hover {
+    background: rgba(255, 69, 58, 0.18);
+    color: #FF6961;
+  }
+  .solid .panel { background: #1d1e22; border-color: #ffffff32; }
+  .solid .backdrop-img, .solid .frost-tint, .solid .frost-grain { display: none; }
+  .solid { --tile: #ffffff10; --tile-hover: #ffffff1a; }
+</style>
+</head>
+<body>
+  <div class="shell">
+    <div class="panel">
+      <img class="backdrop-img" id="backdropImg" alt="" />
+      <div class="frost-tint"></div>
+      <div class="frost-grain"></div>
+
+      <!-- 视图 1：极简主界面 -->
+      <div class="view" id="viewMain">
+        <div class="header">
+          <span class="title">电量</span>
+          <div class="header-actions">
+            <button class="circle-btn" id="btnRefresh" title="立即刷新电量">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+            <button class="circle-btn" id="btnOpenSettings" title="样式与设置">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="ring-grid" id="deviceList"></div>
+      </div>
+
+      <!-- 视图 2：设置子页面 -->
+      <div class="view hidden" id="viewSettings">
+        <div class="header">
+          <button class="back-btn" id="btnBack">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            返回
+          </button>
+          <span class="title">设置</span>
+          <span style="width: 48px;"></span>
+        </div>
+
+        <div class="row-between">
+          <span class="sub-label">图标配色</span>
+          <div class="seg-wrap">
+            <button class="seg-btn" id="btnInkDark">黑色负型</button>
+            <button class="seg-btn" id="btnInkLight">纯白图标</button>
+          </div>
+        </div>
+
+        <div class="style-grid" id="styleGrid"></div>
+
+        <div class="ios-group">
+          <div class="ios-row" id="rowCapsule">
+            <span class="ios-title">桌面灵动胶囊条</span>
+            <div class="ios-switch" id="swCapsule"></div>
+          </div>
+          <div class="ios-row" id="rowGlass" title="打开面板或移动胶囊时在本机截取桌面背景，仅用于虚化">
+            <span class="ios-title">雾面玻璃 · 面板和胶囊</span>
+            <div class="ios-switch" id="swGlass"></div>
+          </div>
+          <div class="ios-row" id="rowLowAlert">
+            <span class="ios-title">低电量提醒（≤15%）</span>
+            <div class="ios-switch" id="swLowAlert"></div>
+          </div>
+          <div class="ios-row" id="rowAutostart">
+            <span class="ios-title">开机自动启动</span>
+            <div class="ios-switch" id="swAutostart"></div>
+          </div>
+        </div>
+
+        <div class="footer">
+          <span id="updateTime">等待读取…</span>
+          <div class="footer-right">
+            <button class="link-btn" id="btnResetPos" style="display:none">胶囊归位</button>
+            <button class="link-btn danger" id="btnQuit">退出插件</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./icon-canvas.js"></script>
+  <script>
+    const STYLES = [
+      { id: 'squircle_neg', name: '液面方块', slots: ['both'] },
+      { id: 'squircle_num', name: '方块+数字', slots: ['sq', 'num'] },
+      { id: 'iosring',      name: '苹果圆环', slots: ['both'] },
+      { id: 'iosbat',       name: 'iOS 电池', slots: ['both'] },
+    ];
+
+    const SVG_ARROW = (c) => `
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M6.8 3.2L6.8 18.8L10.9 15.1L14.0 21.1L16.6 19.8L13.5 13.8L19.3 13.8Z" fill="${c}"/>
+      </svg>`;
+
+    const SVG_HEADSET = (c) => `
+      <svg width="25" height="25" viewBox="0 0 24 24" fill="none">
+        <path d="M4.4 13.2V12a7.6 7.6 0 0 1 15.2 0v1.2" stroke="${c}" stroke-width="1.95" stroke-linecap="round"/>
+        <rect x="3.4" y="11.8" width="4.2" height="7.4" rx="2.1" transform="rotate(-11 5.5 15.5)" fill="${c}"/>
+        <rect x="16.4" y="11.8" width="4.2" height="7.4" rx="2.1" transform="rotate(11 18.5 15.5)" fill="${c}"/>
+      </svg>`;
+
+    const SVG_BOLT = `<svg width="11" height="11" viewBox="0 0 24 24" fill="#30D158"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>`;
+
+    let currentState = null;
+    const viewMain = document.getElementById('viewMain');
+    const viewSettings = document.getElementById('viewSettings');
+    const backdropImg = document.getElementById('backdropImg');
+
+    function switchView(which, notifyMain = true) {
+      const isMain = which === 'main';
+      viewMain.classList.toggle('hidden', !isMain);
+      viewSettings.classList.toggle('hidden', isMain);
+      if (notifyMain) window.batteryAPI.setFlyoutView(which);
+    }
+
+    function renderDevices(devices) {
+      const el = document.getElementById('deviceList');
+      const r = 31;
+      const C = 2 * Math.PI * r;
+
+      el.innerHTML = devices.map((dev) => {
+        const st = window.IconCanvas.resolveState(dev);
+        const hasVal = !!(dev.online || dev.stale);
+        const pct = hasVal ? Math.max(0, Math.min(100, dev.percent)) : 0;
+        const offset = hasVal ? C * (1 - pct / 100) : C;
+        const iconCol = hasVal ? '#FFFFFF' : '#7C7C82';
+        const iconSvg = dev.id === 'headset' ? SVG_HEADSET(iconCol) : SVG_ARROW(iconCol);
+        const bolt = dev.online && dev.charging ? `<div class="ring-bolt">${SVG_BOLT}</div>` : '';
+        const pctColor = st.kind === 'low' ? '#FF453A' : st.kind === 'charging' ? '#30D158' : '#FFFFFF';
+
+        return `
+          <div class="ring-card">
+            <div class="ring-wrap">
+              <svg class="ring-svg" viewBox="0 0 76 76">
+                <circle class="ring-track" cx="38" cy="38" r="${r}" />
+                <circle class="ring-progress" cx="38" cy="38" r="${r}"
+                  stroke="${st.ring}"
+                  stroke-dasharray="${C.toFixed(2)}"
+                  stroke-dashoffset="${offset.toFixed(2)}" />
+              </svg>
+              <div class="ring-center">${iconSvg}</div>
+              ${bolt}
+            </div>
+            <div class="ring-pct" style="color:${hasVal ? pctColor : '#7C7C82'}">
+              ${hasVal ? pct : '--'}${hasVal ? '<span class="unit">%</span>' : ''}
+            </div>
+            <div class="ring-name">${dev.stale ? dev.shortLabel + ' · 上次读数' : dev.uncertain ? '检查' + dev.shortLabel + '电源' : dev.label}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderStyleGrid(activeStyle, activeInk, devices) {
+      const el = document.getElementById('styleGrid');
+      const liveDev = (devices || []).find((d) => d.online && d.percent > 0)
+        || (devices && devices[0] && (devices[0].online || devices[0].stale) ? devices[0] : null)
+        || { id: 'mouse', online: true, percent: 76, charging: false };
+
+      el.innerHTML = STYLES.map((st) => `
+        <button class="style-btn ${st.id === activeStyle ? 'active' : ''}" data-style="${st.id}">
+          <div class="style-preview" data-preview="${st.id}"></div>
+          <span class="style-name">${st.name}</span>
+        </button>
+      `).join('');
+
+      const dpr = Math.max(2, window.devicePixelRatio || 1);
+      for (const st of STYLES) {
+        const box = el.querySelector(`[data-preview="${st.id}"]`);
+        for (const kind of st.slots) {
+          const c = document.createElement('canvas');
+          c.width = Math.round(16 * dpr);
+          c.height = Math.round(16 * dpr);
+          window.IconCanvas.drawTrayIcon(
+            c.getContext('2d'),
+            c.width,
+            { style: st.id, kind, device: liveDev.id, ink: activeInk },
+            liveDev
+          );
+          box.appendChild(c);
+        }
+      }
+
+      el.querySelectorAll('.style-btn').forEach((btn) => {
+        btn.addEventListener('click', () => window.batteryAPI.setStyle(btn.dataset.style));
+      });
+    }
+
+    function formatTime(ts) {
+      if (!ts) return '等待读取…';
+      const d = new Date(ts);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `更新于 ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function applyState(state) {
+      if (!state) return;
+      currentState = state;
+      document.body.classList.toggle('solid', !state.config.desktopBlur);
+      document.getElementById('swGlass').classList.toggle('on', !!state.config.desktopBlur);
+      const ink = state.config.iconInk === 'light' ? 'light' : 'dark';
+      renderDevices(state.devices || []);
+      renderStyleGrid(state.config.style, ink, state.devices);
+
+      document.getElementById('btnInkDark').classList.toggle('active', ink === 'dark');
+      document.getElementById('btnInkLight').classList.toggle('active', ink === 'light');
+      document.getElementById('swCapsule').classList.toggle('on', !!state.config.capsuleEnabled);
+      document.getElementById('swLowAlert').classList.toggle('on', state.config.lowAlert !== false);
+      document.getElementById('swAutostart').classList.toggle('on', state.config.autostart !== false);
+      document.getElementById('btnResetPos').style.display = state.config.capsuleEnabled ? 'inline-block' : 'none';
+      document.getElementById('updateTime').textContent = formatTime(state.ts);
+    }
+
+    window.batteryAPI.onRenderIcons((req) => {
+      const results = {};
+      for (const job of req.jobs) {
+        results[job.key] = window.IconCanvas.renderToDataURL(job.size, job.spec, job.dev);
+      }
+      return results;
+    });
+
+    document.getElementById('rowGlass').addEventListener('click', () => {
+      if (currentState) window.batteryAPI.setGlass(!currentState.config.desktopBlur);
+    });
+    window.batteryAPI.onStateUpdate(applyState);
+    window.batteryAPI.onResetView(() => switchView('main', false));
+    window.batteryAPI.onBackdropUpdate((url) => {
+      if (url) {
+        backdropImg.src = url;
+        backdropImg.classList.add('ready');
+      } else {
+        backdropImg.classList.remove('ready');
+          backdropImg.removeAttribute('src');
+      }
+    });
+
+    document.getElementById('btnRefresh').addEventListener('click', async () => {
+      const btn = document.getElementById('btnRefresh');
+      btn.classList.add('spinning');
+      try { await window.batteryAPI.refresh(); }
+      finally { setTimeout(() => btn.classList.remove('spinning'), 350); }
+    });
+    document.getElementById('btnOpenSettings').addEventListener('click', () => switchView('settings'));
+    document.getElementById('btnBack').addEventListener('click', () => switchView('main'));
+
+    document.getElementById('btnInkDark').addEventListener('click', () => window.batteryAPI.setIconInk('dark'));
+    document.getElementById('btnInkLight').addEventListener('click', () => window.batteryAPI.setIconInk('light'));
+
+    document.getElementById('btnQuit').addEventListener('click', () => window.batteryAPI.quitApp());
+    document.getElementById('btnResetPos').addEventListener('click', () => window.batteryAPI.resetCapsulePos());
+
+    document.getElementById('rowCapsule').addEventListener('click', () => {
+      if (currentState) window.batteryAPI.setCapsuleEnabled(!currentState.config.capsuleEnabled);
+    });
+    document.getElementById('rowLowAlert').addEventListener('click', () => {
+      if (currentState) window.batteryAPI.setLowAlert(!(currentState.config.lowAlert !== false));
+    });
+    document.getElementById('rowAutostart').addEventListener('click', () => {
+      if (currentState) window.batteryAPI.setAutostart(!(currentState.config.autostart !== false));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!viewSettings.classList.contains('hidden')) switchView('main');
+        else window.batteryAPI.hideFlyout();
+      }
+    });
+
+    window.batteryAPI.getState().then(applyState);
+    window.batteryAPI.notifyRendererReady();
+  </script>
+</body>
+</html>
+

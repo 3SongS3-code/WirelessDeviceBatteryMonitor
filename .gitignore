@@ -1,0 +1,14 @@
+node_modules/
+dist/
+Data/
+*.log
+*.zip
+*.env
+.env*
+*.pem
+*.key
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+config-v2.json

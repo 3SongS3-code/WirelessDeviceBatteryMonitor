@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #14161B;
+    color: #F1F5F9;
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    padding: 20px 24px 24px;
+    width: 860px;
+  }
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .hdr h1 { font-size: 17px; font-weight: 600; color: #F8FAFC; }
+  .hdr span { font-size: 12px; color: #94A3B8; }
+
+  .grid {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .card {
+    background: #1C1F27;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: 205px 190px 1fr;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .meta-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: rgba(96, 165, 250, 0.16);
+    color: #93C5FD;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .name { font-size: 14px; font-weight: 600; color: #F8FAFC; }
+  .desc { font-size: 11.5px; color: #94A3B8; line-height: 1.4; }
+
+  .real-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .sub-lbl { font-size: 10.5px; color: #64748B; }
+  .taskbar-sim {
+    height: 36px;
+    background: #1A1B1E;
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 7px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .taskbar-sim .ch {
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    color: #CBD5E1;
+    margin-right: 2px;
+  }
+  .taskbar-sim canvas {
+    width: 16px;
+    height: 16px;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  .zoom-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .zoom-bar {
+    background: #15161A;
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 8px;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .zoom-bar canvas {
+    width: 48px;
+    height: 48px;
+    image-rendering: pixelated;
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 3px;
+    background: #1A1B1E;
+  }
+  .sep-v {
+    width: 1px;
+    height: 32px;
+    background: rgba(255,255,255,0.1);
+    margin: 0 2px;
+  }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>无线设备电量 · 6 套鼠标箭头视觉方案对比</h1>
+    <span>左侧为 1:1 真实任务栏尺寸（16×16）· 右侧为 3× 放大细节（含正常 57 / 84 与低电 12）</span>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <script>
+    function rr(ctx, x, y, w, h, r) {
+      const a = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + a, y);
+      ctx.arcTo(x + w, y, x + w, y + h, a);
+      ctx.arcTo(x + w, y + h, x, y + h, a);
+      ctx.arcTo(x, y + h, x, y, a);
+      ctx.arcTo(x, y, x + w, y, a);
+      ctx.closePath();
+    }
+
+    /* 矢量斜向鼠标箭头（经典锐利指针，带精致尾巴） */
+    function drawVectorArrow(ctx, fillStyle, strokeStyle, opts = {}) {
+      const { ox = 0, oy = 0, s = 1, lineWidth = 0 } = opts;
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(s, s);
+      ctx.beginPath();
+      ctx.moveTo(3.2, 1.8);
+      ctx.lineTo(3.2, 12.6);
+      ctx.lineTo(6.1, 10.0);
+      ctx.lineTo(8.3, 14.3);
+      ctx.lineTo(10.1, 13.4);
+      ctx.lineTo(7.9, 9.2);
+      ctx.lineTo(11.9, 9.2);
+      ctx.closePath();
+      if (fillStyle) {
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+      }
+      if (strokeStyle && lineWidth > 0) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /* 矢量极简头戴式耳机 */
+    function drawVectorHeadset(ctx, color, opts = {}) {
+      const { ox = 0, oy = 0, s = 1, thin = false } = opts;
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(s, s);
+      ctx.beginPath();
+      ctx.arc(8, 8.2, 5.4, Math.PI * 1.04, Math.PI * -0.04, false);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = thin ? 1.5 : 1.8;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      rr(ctx, 1.7, 7.6, 2.7, 5.2, 1.2); ctx.fill();
+      rr(ctx, 11.6, 7.6, 2.7, 5.2, 1.2); ctx.fill();
+      ctx.restore();
+    }
+
+    /* 高清细锐 1px 点阵绘图工具（零模糊） */
+    function drawPixels(ctx, rows, x0, y0, color, shadow) {
+      if (shadow) {
+        ctx.fillStyle = shadow;
+        for (let r = 0; r < rows.length; r++) {
+          for (let c = 0; c < rows[r].length; c++) {
+            if (rows[r][c] === '1') ctx.fillRect(x0 + c + 1, y0 + r + 1, 1, 1);
+          }
+        }
+      }
+      ctx.fillStyle = color;
+      for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+          if (rows[r][c] === '1') ctx.fillRect(x0 + c, y0 + r, 1, 1);
+        }
+      }
+    }
+
+    /* 精修 1px 锐利鼠标箭头点阵（9×13，带精致斜尾，完全不粗糙！） */
+    const PX_ARROW = [
+      '100000000',
+      '110000000',
+      '111000000',
+      '111100000',
+      '111110000',
+      '111111000',
+      '111111100',
+      '111111110',
+      '111111111',
+      '111111000',
+      '110011000',
+      '100001100',
+      '000001100',
+    ];
+    /* 精修 1px 锐利耳机点阵（12×11，圆润弧顶+双耳罩） */
+    const PX_HEADSET = [
+      '000111111000',
+      '001100001100',
+      '011000000110',
+      '010000000010',
+      '110000000011',
+      '111000000111',
+      '111000000111',
+      '111000000111',
+      '111000000111',
+      '011000000110',
+      '000000000000',
+    ];
+    /* 精修 5×9 清晰像素数字（1px 细锐笔划，2位数稳稳放进 16×16 绝不变砖块） */
+    const PX_NUM = {
+      '0': ['01110','11011','11011','11011','11011','11011','11011','11011','01110'],
+      '1': ['00110','01110','00110','00110','00110','00110','00110','00110','01111'],
+      '2': ['01110','11011','00011','00110','01100','11000','11000','11000','11111'],
+      '3': ['01110','11011','00011','00110','00110','00011','00011','11011','01110'],
+      '4': ['00110','01110','11010','11010','11111','00010','00010','00010','00010'],
+      '5': ['11111','11000','11000','11110','00011','00011','00011','11011','01110'],
+      '6': ['01110','11000','11000','11110','11011','11011','11011','11011','01110'],
+      '7': ['11111','11011','00011','00110','00110','01100','01100','01100','01100'],
+      '8': ['01110','11011','11011','01110','11011','11011','11011','11011','01110'],
+      '9': ['01110','11011','11011','11011','01111','00011','00011','11011','01110'],
+    };
+
+    function drawPxDigits(ctx, str, color, y0 = 3) {
+      const gap = 2;
+      const totalW = str.length * 5 + (str.length - 1) * gap;
+      const x0 = Math.floor((16 - totalW) / 2);
+      for (let i = 0; i < str.length; i++) {
+        const g = PX_NUM[str[i]];
+        if (g) drawPixels(ctx, g, x0 + i * (5 + gap), y0, color, 'rgba(0,0,0,0.55)');
+      }
+    }
+
+    function drawModernNum(ctx, str, color, opts = {}) {
+      const { cy = 8.4, size = 12.5, sx = 0.96, stroke = 'rgba(0,0,0,0.6)' } = opts;
+      ctx.save();
+      ctx.translate(8, cy);
+      ctx.scale(sx, 1.04);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${size}px "Bahnschrift", "Segoe UI", sans-serif`;
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.8;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(str, 0, 0);
+      }
+      ctx.fillStyle = color;
+      ctx.fillText(str, 0, 0);
+      ctx.restore();
+    }
+
+    /* 6 套方案定义 */
+    const OPTIONS = [
+      {
+        code: 'A',
+        name: '极简原生白（最耐看）',
+        desc: '纯白锐利矢量箭头与耳机，与系统音量/网络图标完全融为一体；仅低电变红、充电亮绿。',
+        draw: [
+          (c) => drawVectorArrow(c, '#F1F5F9', null, { ox: 0.4, oy: 0.2 }),
+          (c) => drawModernNum(c, '57', '#F8FAFC'),
+          (c) => drawVectorHeadset(c, '#E2E8F0', { thin: true }),
+          (c) => drawModernNum(c, '84', '#F8FAFC'),
+        ],
+        extra: [
+          (c) => drawVectorHeadset(c, '#FB7185', { thin: true }),
+          (c) => drawModernNum(c, '12', '#FB7185'),
+        ],
+      },
+      {
+        code: 'B',
+        name: '电竞霓虹矢量箭头',
+        desc: '经典斜向矢量箭头配雷蛇绿、耳机配冰川蓝，干净利落无多余装饰，辨识度拉满。',
+        draw: [
+          (c) => {
+            const g = c.createLinearGradient(3, 2, 11, 14);
+            g.addColorStop(0, '#86EFAC'); g.addColorStop(1, '#22C55E');
+            drawVectorArrow(c, g, 'rgba(0,0,0,0.5)', { ox: 0.4, oy: 0.2, lineWidth: 0.8 });
+          },
+          (c) => drawModernNum(c, '57', '#4ADE80'),
+          (c) => drawVectorHeadset(c, '#60A5FA'),
+          (c) => drawModernNum(c, '84', '#60A5FA'),
+        ],
+        extra: [
+          (c) => drawVectorHeadset(c, '#FB7185'),
+          (c) => drawModernNum(c, '12', '#FB7185'),
+        ],
+      },
+      {
+        code: 'C',
+        name: '微卡片圆角徽章',
+        desc: '每个图标自带深灰圆角微底框与细微彩色高光边，排列整齐，质感接近独立小组件。',
+        draw: [
+          (c) => {
+            rr(c, 0.8, 0.8, 14.4, 14.4, 4); c.fillStyle = '#252932'; c.fill();
+            c.strokeStyle = 'rgba(74,222,128,0.45)'; c.lineWidth = 1; c.stroke();
+            drawVectorArrow(c, '#4ADE80', null, { ox: 2.0, oy: 1.5, s: 0.8 });
+          },
+          (c) => {
+            rr(c, 0.8, 0.8, 14.4, 14.4, 4); c.fillStyle = '#252932'; c.fill();
+            c.strokeStyle = 'rgba(74,222,128,0.45)'; c.lineWidth = 1; c.stroke();
+            drawModernNum(c, '57', '#E2FBE8', { size: 10.6, cy: 8.4, stroke: null });
+          },
+          (c) => {
+            rr(c, 0.8, 0.8, 14.4, 14.4, 4); c.fillStyle = '#252932'; c.fill();
+            c.strokeStyle = 'rgba(96,165,250,0.45)'; c.lineWidth = 1; c.stroke();
+            drawVectorHeadset(c, '#60A5FA', { ox: 1.8, oy: 1.5, s: 0.78 });
+          },
+          (c) => {
+            rr(c, 0.8, 0.8, 14.4, 14.4, 4); c.fillStyle = '#252932'; c.fill();
+            c.strokeStyle = 'rgba(96,165,250,0.45)'; c.lineWidth = 1; c.stroke();
+            drawModernNum(c, '84', '#E0F2FE', { size: 10.6, cy: 8.4, stroke: null });
+          },
+        ],
+        extra: [
+          (c) => {
+            rr(c, 0.8, 0.8, 14.4, 14.4, 4); c.fillStyle = '#2D1E24'; c.fill();
+            c.strokeStyle = 'rgba(251,113,133,0.65)'; c.lineWidth = 1; c.stroke();
+            drawModernNum(c, '12', '#FECDD3', { size: 10.6, cy: 8.4, stroke: null });
+          },
+        ],
+      },
+      {
+        code: 'D',
+        name: '精修 1px 锐利像素风',
+        desc: '保留你喜欢的鼠标箭头风格，但从粗糙 5×5 方块升级为 1px 细腻精修点阵，100% 缩放零发虚。',
+        draw: [
+          (c) => drawPixels(c, PX_ARROW, 3, 1, '#4ADE80', 'rgba(0,0,0,0.55)'),
+          (c) => drawPxDigits(c, '57', '#4ADE80', 3),
+          (c) => drawPixels(c, PX_HEADSET, 2, 3, '#60A5FA', 'rgba(0,0,0,0.55)'),
+          (c) => drawPxDigits(c, '84', '#60A5FA', 3),
+        ],
+        extra: [
+          (c) => drawPixels(c, PX_HEADSET, 2, 3, '#FB7185', 'rgba(0,0,0,0.55)'),
+          (c) => drawPxDigits(c, '12', '#FB7185', 3),
+        ],
+      },
+      {
+        code: 'E',
+        name: '矢量箭头 + 数字配底条',
+        desc: '左格是干净的纯箭头/耳机，右格数字下方自带一条彩色微型进度条，精准数字+剩余比例兼得。',
+        draw: [
+          (c) => drawVectorArrow(c, '#E2E8F0', null, { ox: 0.4, oy: 0.2 }),
+          (c) => {
+            drawModernNum(c, '57', '#F8FAFC', { cy: 6.4, size: 11.4 });
+            rr(c, 1.5, 13.0, 13, 2.2, 1.1); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fill();
+            rr(c, 1.5, 13.0, 13 * 0.57, 2.2, 1.1); c.fillStyle = '#4ADE80'; c.fill();
+          },
+          (c) => drawVectorHeadset(c, '#E2E8F0', { thin: true }),
+          (c) => {
+            drawModernNum(c, '84', '#F8FAFC', { cy: 6.4, size: 11.4 });
+            rr(c, 1.5, 13.0, 13, 2.2, 1.1); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fill();
+            rr(c, 1.5, 13.0, 13 * 0.84, 2.2, 1.1); c.fillStyle = '#60A5FA'; c.fill();
+          },
+        ],
+        extra: [
+          (c) => {
+            drawModernNum(c, '12', '#FDA4AF', { cy: 6.4, size: 11.4 });
+            rr(c, 1.5, 13.0, 13, 2.2, 1.1); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fill();
+            rr(c, 1.5, 13.0, 2.4, 2.2, 1.1); c.fillStyle = '#FB7185'; c.fill();
+          },
+        ],
+      },
+      {
+        code: 'F',
+        name: '超省空间单格融合（仅 2 格）',
+        desc: '把精致小箭头/小耳机和数字融进同一格，整个插件只占 2 个托盘位，任务栏最精简。',
+        draw: [
+          (c) => {
+            drawVectorArrow(c, '#4ADE80', null, { ox: 4.5, oy: -0.6, s: 0.48 });
+            drawModernNum(c, '57', '#F1F5F9', { cy: 11.2, size: 10.2, sx: 0.98 });
+          },
+          (c) => {
+            drawVectorHeadset(c, '#60A5FA', { ox: 4.2, oy: -0.6, s: 0.48 });
+            drawModernNum(c, '84', '#F1F5F9', { cy: 11.2, size: 10.2, sx: 0.98 });
+          },
+        ],
+        extra: [
+          (c) => {
+            drawVectorHeadset(c, '#FB7185', { ox: 4.2, oy: -0.6, s: 0.48 });
+            drawModernNum(c, '12', '#FDA4AF', { cy: 11.2, size: 10.2, sx: 0.98 });
+          },
+        ],
+      },
+    ];
+
+    const grid = document.getElementById('grid');
+    for (const opt of OPTIONS) {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.innerHTML = `
+        <div class="meta-top"><span class="tag">${opt.code}</span><span class="name">${opt.name}</span></div>
+        <div class="desc">${opt.desc}</div>
+      `;
+
+      const realWrap = document.createElement('div');
+      realWrap.className = 'real-wrap';
+      realWrap.innerHTML = `<div class="sub-lbl">任务栏 1:1 真实大小</div>`;
+      const bar = document.createElement('div');
+      bar.className = 'taskbar-sim';
+      bar.innerHTML = `<span class="ch">CH</span>`;
+      for (const fn of opt.draw) {
+        const cv = document.createElement('canvas');
+        cv.width = 16; cv.height = 16;
+        fn(cv.getContext('2d'));
+        bar.appendChild(cv);
+      }
+      realWrap.appendChild(bar);
+
+      const zoomWrap = document.createElement('div');
+      zoomWrap.className = 'zoom-wrap';
+      zoomWrap.innerHTML = `<div class="sub-lbl">3× 细节放大（正常状态 | 低电示例）</div>`;
+      const zbar = document.createElement('div');
+      zbar.className = 'zoom-bar';
+      for (const fn of opt.draw) {
+        const cv = document.createElement('canvas');
+        cv.width = 16; cv.height = 16;
+        fn(cv.getContext('2d'));
+        zbar.appendChild(cv);
+      }
+      const sep = document.createElement('div');
+      sep.className = 'sep-v';
+      zbar.appendChild(sep);
+      for (const fn of opt.extra) {
+        const cv = document.createElement('canvas');
+        cv.width = 16; cv.height = 16;
+        fn(cv.getContext('2d'));
+        zbar.appendChild(cv);
+      }
+      zoomWrap.appendChild(zbar);
+
+      card.appendChild(meta);
+      card.appendChild(realWrap);
+      card.appendChild(zoomWrap);
+      grid.appendChild(card);
+    }
+  </script>
+</body>
+</html>

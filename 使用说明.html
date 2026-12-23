@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BatteryWidget 使用说明</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:940px;font:16px/1.8 "Microsoft YaHei UI",sans-serif;color:#21303c;background:#f5f7f9;padding:5vw 4vw}h1,h2{line-height:1.35;letter-spacing:-.02em}h1{font-size:36px}h2{margin-top:36px;font-size:22px}strong,a,small{color:#006c58}small{font-weight:bold;letter-spacing:.08em}article,aside{background:white;border:1px solid #dae4e5;border-radius:18px;padding:16px 24px;margin:18px 0}aside{background:#e7f6ee;overflow-wrap:anywhere}figure{margin:0;background:linear-gradient(125deg,#213346,#526577);border-radius:18px;padding:14px;display:flex;flex-wrap:wrap;justify-content:space-evenly;align-items:center}figure div{text-align:center}img{max-width:100%;display:block;margin:auto}dt{font-weight:bold}dd{margin:0 0 14px}code{overflow-wrap:anywhere}li{margin:.4em 0}@media print{body{padding:0;font-size:11pt}figure,article,aside,dt,li{break-inside:avoid}h2{break-after:avoid}}
+</style><small>BATTERYWIDGET　/　2.1.0　·　WINDOWS x64</small>
+<h1>无线设备电量插件使用说明</h1><p>查看鼠标与耳机的剩余电量，切换托盘图标，或把两个百分比固定在桌面一角。无需安装 Node.js。</p>
+<figure><div><img src="preview/flyout-card.png" alt="电量主面板"><img src="preview/capsule-bar.png" alt="悬浮胶囊"></div><img src="preview/settings.png" alt="设置页和雾面玻璃总开关"></figure>
+<p>图中电量为示例。实际读数由接收器返回，玻璃色调随取景背景变化。</p>
+<h2>01　先确认设备</h2><article>适用 Windows 10 / 11 x64，使用以下任意一种或两种 2.4 GHz USB 接收器。<ul><li>雷蛇 DeathAdder V3 Pro（炼狱蝰蛇 V3 专业版） · <code>1532:00C3</code></li><li>HyperX Cloud III Wireless（飓风 3 无线版） · <code>03F0:05B7</code></li></ul>同名产品也可能有不同接收器。可在「设备管理器 → 对应设备 → 属性 → 详细信息 → 硬件 ID」查看 VID 和 PID。其他型号、蓝牙和单纯有线连接暂未适配。</article>
+<h2>02　下载与启动</h2><p>打开豆包电脑版，切换到豆包工作，选择可操作本机文件的环境，发送下面这句话。请自行核对下载来源与授权提示。</p><aside>请从 https://github.com/3SongS3-code/BatteryWidget/releases/latest 下载 BatteryWidget-win-x64.zip 和 SHA256SUMS.txt，核对 SHA-256 一致后完整解压到当前用户的本地应用目录，不覆盖已有文件，给 BatteryWidget.exe 创建桌面快捷方式并启动；若校验失败或系统拦截，请停止并告诉我原因。</aside>
+<ol><li>手动操作时，打开 <a href="https://github.com/3SongS3-code/BatteryWidget/releases/latest">GitHub 最新版</a>，下载 Windows 压缩包及同页校验文件。Source code 是开发源码。</li><li>在下载目录打开 PowerShell，运行 <code>Get-FileHash .\BatteryWidget-win-x64.zip -Algorithm SHA256</code>，将结果与 SHA256SUMS.txt 逐位核对。若不一致，请停止。</li><li>右键「全部解压」至有写入权限的目录，保留整个文件夹。双击 <b>BatteryWidget.exe</b>，首次启动显示主面板。程序未签名，如有安全警告请先核实来源，勿关闭防护。</li></ol>
+<h2>03　日常操作</h2><dl>
+<dt>打开和刷新</dt><dd>左键单击任务栏右侧鼠标或耳机图标。若未看到，展开隐藏图标。程序约每 4 秒查询一次，点右上角刷新按钮可手动查询。点击面板外收起，右键托盘可退出。</dd>
+<dt>读懂颜色</dt><dd>绿色为正常，黄色为 16%～25%，红色为低电量，闪电代表充电。灰色的上次读数可能已过时，双短横线表示未读到有效值。设备返回 0% 且未充电时，可能是休眠、关机或电量耗尽。请唤醒设备或充电后刷新。</dd>
+<dt>更换样式</dt><dd>点击齿轮，选择黑色负型或纯白图标。液面方块、苹果圆环、iOS 电池各占两个托盘位。方块＋数字最多占四个，排列由 Windows 管理。</dd>
+<dt>雾面玻璃 · 面板和胶囊</dt><dd>总开关默认开启。打开面板、显示胶囊或结束拖动等时刻，程序通过 Electron 在本机获取屏幕缩略图，裁剪窗口后方区域并虚化。程序不会把截图写成文件或上传。取景是静态的，桌面变化后可重新打开面板或移动胶囊刷新。关闭开关后，两处改用深色背景并停止取景。</dd>
+<dt>桌面灵动胶囊条</dt><dd>默认关闭。开启后按住并拖动，松手记住位置。单击打开详情，右键显示菜单。找不到时在设置点「胶囊归位」。</dd>
+<dt>低电量与自启</dt><dd>低电量提醒默认开启。在线、未充电且电量为 1%～15% 时提醒一次，充电或恢复至 20% 以上后重置。开机自动启动默认关闭，开启后会写入当前用户的 Windows 登录启动项。</dd></dl>
+<h2>04　常见问题</h2><article><b>只有一个设备有数字？</b> 两个通道独立。确认接收器编号，唤醒设备并刷新。可尝试关闭其他电量读取工具后重新插拔接收器。<br><br><b>移动后打不开？</b> 请重新完整解压，避免仅复制 exe。配置和运行缓存位于同目录 Data 文件夹，请确保目录可写。<br><br><b>如何升级、重置和卸载？</b> 先关闭开机自启，右键退出。升级时解压到新目录，需要保留设置可复制 Data/config-v2.json。要重置，可退出后重命名配置文件。卸载时删除便携目录和快捷方式。不要公开上传 Data 文件夹。</article>
+<p>程序使用 MIT 许可。遇到问题可在 <a href="https://github.com/3SongS3-code/BatteryWidget/issues">GitHub Issues</a> 说明系统版本、接收器 VID/PID、软件版本与复现步骤。请隐去设备序列号及个人路径。</p></html>
+

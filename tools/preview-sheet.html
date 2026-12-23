@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<style>
+  body {
+    margin: 0;
+    padding: 20px 24px;
+    background: #1B1D22;
+    color: #E2E8F0;
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  }
+  h2 { font-size: 15px; margin: 0 0 14px; font-weight: 600; }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .label {
+    width: 112px;
+    font-size: 12px;
+    color: #94A3B8;
+  }
+  .bar-1x {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #141519;
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 8px 12px;
+    border-radius: 8px;
+  }
+  .bar-zoom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #141519;
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 8px 12px;
+    border-radius: 8px;
+  }
+  .bar-zoom canvas {
+    width: 48px;
+    height: 48px;
+    image-rendering: pixelated;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .bar-1x canvas {
+    width: 16px;
+    height: 16px;
+  }
+</style>
+</head>
+<body>
+  <h2>托盘 16×16 实寸预览（左）与 3× 像素放大检验（右）</h2>
+  <div id="root"></div>
+  <script src="../ui/icon-canvas.js"></script>
+  <script>
+    const SCENARIOS = [
+      {
+        title: '精致双格（正常）',
+        items: [
+          { spec: { style: 'vector', kind: 'glyph', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 57 } },
+          { spec: { style: 'vector', kind: 'num', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 57 } },
+          { spec: { style: 'vector', kind: 'glyph', device: 'headset' }, dev: { id: 'headset', online: true, percent: 84 } },
+          { spec: { style: 'vector', kind: 'num', device: 'headset' }, dev: { id: 'headset', online: true, percent: 84 } },
+        ],
+      },
+      {
+        title: '边界状态（满电/低电/0/充电）',
+        items: [
+          { spec: { style: 'vector', kind: 'num', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 100 } },
+          { spec: { style: 'vector', kind: 'glyph', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 88, charging: true } },
+          { spec: { style: 'vector', kind: 'num', device: 'headset' }, dev: { id: 'headset', online: true, percent: 12 } },
+          { spec: { style: 'vector', kind: 'num', device: 'headset' }, dev: { id: 'headset', online: true, percent: 0 } },
+          { spec: { style: 'vector', kind: 'num', device: 'mouse' }, dev: { id: 'mouse', online: false, stale: true, percent: 57 } },
+          { spec: { style: 'vector', kind: 'num', device: 'headset' }, dev: { id: 'headset', online: false } },
+        ],
+      },
+      {
+        title: '极简双数（仅 2 格）',
+        items: [
+          { spec: { style: 'compact', kind: 'both', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 57 } },
+          { spec: { style: 'compact', kind: 'both', device: 'headset' }, dev: { id: 'headset', online: true, percent: 84 } },
+          { spec: { style: 'compact', kind: 'both', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 100, charging: true } },
+          { spec: { style: 'compact', kind: 'both', device: 'headset' }, dev: { id: 'headset', online: true, percent: 9 } },
+        ],
+      },
+      {
+        title: '电量圆环（仅 2 格）',
+        items: [
+          { spec: { style: 'ring', kind: 'both', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 68 } },
+          { spec: { style: 'ring', kind: 'both', device: 'headset' }, dev: { id: 'headset', online: true, percent: 85 } },
+          { spec: { style: 'ring', kind: 'both', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 92, charging: true } },
+          { spec: { style: 'ring', kind: 'both', device: 'headset' }, dev: { id: 'headset', online: true, percent: 12 } },
+        ],
+      },
+      {
+        title: '电池胶囊（双格）',
+        items: [
+          { spec: { style: 'capsule', kind: 'glyph', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 68 } },
+          { spec: { style: 'capsule', kind: 'bat', device: 'mouse' }, dev: { id: 'mouse', online: true, percent: 68 } },
+          { spec: { style: 'capsule', kind: 'glyph', device: 'headset' }, dev: { id: 'headset', online: true, percent: 85, charging: true } },
+          { spec: { style: 'capsule', kind: 'bat', device: 'headset' }, dev: { id: 'headset', online: true, percent: 85, charging: true } },
+        ],
+      },
+    ];
+
+    const root = document.getElementById('root');
+    for (const sc of SCENARIOS) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<div class="label">${sc.title}</div>`;
+      const b1 = document.createElement('div');
+      b1.className = 'bar-1x';
+      const bz = document.createElement('div');
+      bz.className = 'bar-zoom';
+
+      for (const it of sc.items) {
+        const c1 = document.createElement('canvas');
+        c1.width = 16; c1.height = 16;
+        window.IconCanvas.drawTrayIcon(c1.getContext('2d'), 16, it.spec, it.dev);
+        b1.appendChild(c1);
+
+        const cz = document.createElement('canvas');
+        cz.width = 16; cz.height = 16;
+        window.IconCanvas.drawTrayIcon(cz.getContext('2d'), 16, it.spec, it.dev);
+        bz.appendChild(cz);
+      }
+
+      row.appendChild(b1);
+      row.appendChild(bz);
+      root.appendChild(row);
+    }
+  </script>
+</body>
+</html>
